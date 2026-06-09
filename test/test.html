@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拼豆物语 - 测试中心</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Arial,sans-serif; background:#FFF5EE; color:#5D4037; padding:20px; }
+  h1 { text-align:center; color:#FF6B8A; margin-bottom:10px; }
+  .summary { text-align:center; margin-bottom:20px; color:#BCAAA4; }
+  .result { margin:8px 0; padding:10px 14px; border-radius:8px; font-size:14px; }
+  .pass { background:#E8F5E9; color:#2E7D32; border-left:4px solid #4CAF50; }
+  .fail { background:#FFEBEE; color:#C62828; border-left:4px solid #E53935; }
+  .info { background:#E3F2FD; color:#1565C0; border-left:4px solid #42A5F5; }
+  .section { font-size:18px; font-weight:bold; margin:20px 0 10px; padding-bottom:6px; border-bottom:2px solid #FFCDD2; }
+  .stats { background:#FFF; border-radius:12px; padding:16px; margin:12px 0; }
+  .stats span { font-weight:bold; color:#FF6B8A; }
+</style>
+</head>
+<body>
+<h1>拼豆物语 测试中心</h1>
+<p class="summary">自动测试游戏逻辑模块</p>
+<div id="output"></div>
+
+<script src="../js/data/colors.js"></script>
+<script src="../js/data/patterns.js"></script>
+<script src="../js/data/orders.js"></script>
+<script src="../js/utils/storage.js"></script>
+<script src="../js/utils/scoring.js"></script>
+<script src="../js/data/levels.js"></script>
+<script src="../js/data/shopOwners.js"></script>
+
+<script>
+const out = document.getElementById('output');
+let passCount = 0, failCount = 0;
+
+function log(msg, type) {
+  const cls = type === 'pass' ? 'pass' : type === 'fail' ? 'fail' : 'info';
+  out.innerHTML += '<div class="result ' + cls + '">' + msg + '</div>';
+  if (type === 'pass') passCount++;
+  if (type === 'fail') failCount++;
+}
+
+function assert(condition, msg) {
+  if (condition) { log('✓ ' + msg, 'pass'); return true; }
+  else { log('✗ ' + msg, 'fail'); return false; }
+}
+
+function assertEq(actual, expected, msg) {
+  if (actual === expected) { log('✓ ' + msg + ' (' + actual + ')', 'pass'); return true; }
+  else { log('✗ ' + msg + ' 期望 ' + expected + ' 实际 ' + actual, 'fail'); return false; }
+}
+
+// ====== 测试开始 ======
+
+// --- 1. 颜色系统 ---
+log('<div class="section">1. 颜色系统</div>', 'info');
+
+assert(COLORS.red.hex === 0xE74C3C, '红色色值正确');
+assert(COLORS.blue.hex === 0x3498DB, '蓝色色值正确');
+assert(typeof getColorHex === 'function', 'getColorHex 函数存在');
+assertEq(getColorHex('red'), 0xE74C3C, 'getColorHex(red) 返回正确');
+assertEq(getColorHex('nonexist'), 0xCCCCCC, '不存在颜色返回默认灰');
+
+assert(typeof getColorHexAny === 'function', 'getColorHexAny 函数存在');
+assertEq(typeof getExtendedColors(), 'object', 'getExtendedColors 返回对象');
+assert(Object.keys(getExtendedColors()).length === 216, '扩展颜色共216种');
+
+assert(typeof findClosestExtendedColor === 'function', 'findClosestExtendedColor 函数存在');
+const nearRed = findClosestExtendedColor(230, 50, 50);
+assert(nearRed.startsWith('ex_'), '红色匹配返回扩展颜色ID');
+
+// --- 2. 图案数据 ---
+log('<div class="section">2. 图案数据</div>', 'info');
+
+const patternKeys = Object.keys(PATTERNS);
+assert(patternKeys.length === 50, '共50个图案');
+
+let validPatterns = 0, emptyPatterns = 0;
+patternKeys.forEach(key => {
+  const p = PATTERNS[key];
+  if (!p.grid || !p.grid[0]) { emptyPatterns++; return; }
+  const hasColor = p.grid.some(row => row.some(c => c !== null && c !== undefined));
+  if (hasColor) validPatterns++;
+  else emptyPatterns++;
+});
+log('可玩图案: ' + validPatterns + ' / 待填充: ' + emptyPatterns, 'info');
+assert(validPatterns >= 40, '至少40个可玩图案');
+
+patternKeys.forEach(key => {
+  const p = PATTERNS[key];
+  assert(typeof p.size === 'number' && p.size > 0, '图案 ' + key + ' 有size');
+  assert(typeof p.name === 'string' && p.name.length > 0, '图案 ' + key + ' 有name');
+  if (p.grid && p.grid[0]) {
+    assert(p.grid.length === p.size, '图案 ' + key + ' 行数=' + p.size);
+    p.grid.forEach(row => assert(row.length === p.size, '图案 ' + key + ' 列数=' + p.size));
+  }
+});
+
+// --- 3. 评分系统 ---
+log('<div class="section">3. 评分系统</div>', 'info');
+
+const perfectGrid = [
+  ['red','red',null],
+  ['red','red',null],
+  [null,null,null]
+];
+const emptyGrid = [[null,null,null],[null,null,null],[null,null,null]];
+const wrongGrid = [['blue','blue',null],['blue','blue',null],[null,null,null]];
+
+const r1 = compareGrids(perfectGrid, perfectGrid);
+assertEq(r1.accuracy, 1.0, '完美匹配准确率100%');
+assertEq(r1.correctCells, 4, '完美匹配正确格子4');
+
+const r2 = compareGrids(emptyGrid, perfectGrid);
+assertEq(r2.accuracy, 0, '全空格准确率0%');
+assertEq(r2.missedCells, 4, '全空格遗漏4格');
+
+const r3 = compareGrids(wrongGrid, perfectGrid);
+assertEq(r3.wrongCells, 4, '全错4格');
+
+const s1 = calculateScore(r1, 50);
+assertEq(s1.stars, 3, '100%准确率→3星');
+assert(s1.goldEarned > 0, '3星应获得金币');
+
+const s2 = calculateScore(r2, 50);
+assertEq(s2.stars, 0, '0%准确率→0星');
+
+// --- 4. 等级系统 ---
+log('<div class="section">4. 等级系统</div>', 'info');
+
+assert(LEVEL_CONFIG.length === 10, '10级配置');
+assertEq(LEVEL_CONFIG[0].level, 1, '第一级是Lv.1');
+assertEq(LEVEL_CONFIG[9].level, 10, '最后级是Lv.10');
+
+const lv1 = getLevelByXp(0);
+assertEq(lv1.level, 1, '0XP=Lv.1');
+assertEq(lv1.title, '拼豆新手', 'Lv.1称号正确');
+
+const lv5 = getLevelByXp(300);
+assert(lv5.level >= 5, '300XP应≥Lv.5');
+
+const lv10 = getLevelByXp(99999);
+assertEq(lv10.level, 10, '大量XP=Lv.10');
+
+// XP计算测试
+const xp1 = calculateXp(1, 3);
+assert(xp1 > 0, '简单3星应有XP');
+const xp3 = calculateXp(3, 3);
+assert(xp3 > xp1, '困难3星XP应>简单3星');
+
+// --- 5. 订单系统 ---
+log('<div class="section">5. 订单系统</div>', 'info');
+
+assert(ORDER_TEMPLATES.length >= 37, '至少37个订单模板');
+assert(typeof getOrderById === 'function', 'getOrderById 存在');
+
+const o1 = getOrderById('order_heart');
+assert(o1 !== undefined, '能找到红心订单');
+assertEq(o1.difficulty, 1, '红心难度=1');
+
+const orders = getTodaysOrders(12345, 5, 1);
+assert(orders.length === 5, '每日生成5个订单');
+orders.forEach(o => assert(o.difficulty !== 3 || false, 'Lv.1不应出现困难订单')); // Lv.1 shouldn't get hard orders
+
+const ordersLv6 = getTodaysOrders(12345, 5, 6);
+const hasHard = ordersLv6.some(o => o.difficulty === 3);
+log('Lv.6订单包含困难: ' + hasHard, 'info');
+
+// --- 6. 存储系统 ---
+log('<div class="section">6. 存储系统</div>', 'info');
+
+const testState = getDefaultGameState();
+assert(testState.gold === 200, '初始金币200');
+assert(testState.xp === 0, '初始XP=0');
+assert(testState.activeOwner === 'cat', '初始店主=cat');
+assert(testState.ownedOwners.includes('cat'), '初始拥有cat店主');
+assert(typeof testState.gameDate === 'object', '有游戏日期');
+assertEq(testState.gameDate.year, 1026, '初始年=1026');
+assertEq(testState.gameDate.month, 10, '初始月=10');
+
+Storage.save(testState);
+const loaded = Storage.load();
+assert(loaded !== null, '存档可加载');
+assertEq(loaded.gold, 200, '加载后金币一致');
+Storage.reset();
+assert(Storage.load() === null, '重置后存档为空');
+
+// --- 7. 店主系统 ---
+log('<div class="section">7. 店主系统</div>', 'info');
+
+assert(Object.keys(SHOP_OWNERS).length === 5, '5位店主');
+assertEq(SHOP_OWNERS.cat.name, '招财猫', '默认店主名称');
+assertEq(SHOP_OWNERS.owl.unlockLevel, 3, '猫头鹰Lv.3解锁');
+assert(SHOP_OWNERS.owl.ability === 'ironPerfectExpand', '猫头鹰能力正确');
+assert(SHOP_OWNERS.dog.ability === 'goldBonus', '柴犬能力正确');
+
+// --- 8. 颜色排序 ---
+log('<div class="section">8. 颜色排序</div>', 'info');
+
+const sorted = sortColorsByHue(['blue','red','green','yellow']);
+assertEq(sorted[0], 'red', '色相排序-红在最前');
+assertEq(sorted[sorted.length-1], 'yellow', '色相排序正确');
+
+// ====== 测试总结 ======
+log('<div class="section">测试总结</div>', 'info');
+out.innerHTML += '<div class="stats">' +
+  '<p>通过: <span style="color:#4CAF50">' + passCount + '</span></p>' +
+  '<p>失败: <span style="color:#E53935">' + failCount + '</span></p>' +
+  '<p>总计: <span>' + (passCount + failCount) + '</span></p>' +
+  '<p>通过率: <span>' + (passCount + failCount > 0 ? Math.round(passCount/(passCount+failCount)*100) : 0) + '%</span></p>' +
+  '</div>';
+</script>
+</body>
+</html>

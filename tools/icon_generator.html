@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>拼豆物语 - 图标生成器</title>
+<style>
+  body { background:#333; display:flex; flex-direction:column; align-items:center; padding:30px; font-family:Arial; }
+  canvas { border-radius:24px; box-shadow:0 8px 32px rgba(0,0,0,0.5); }
+  button { margin-top:20px; padding:14px 40px; font-size:18px; background:#FF6B8A; color:#fff; border:none; border-radius:12px; cursor:pointer; }
+  button:hover { background:#FF8DA1; }
+  .size { color:#aaa; margin:10px 0; }
+</style></head>
+<body>
+<p class="size">512×512 · 点击按钮下载</p>
+<canvas id="c" width="512" height="512"></canvas>
+<br>
+<button onclick="download()">下载图标 PNG</button>
+
+<script>
+const ctx = c.getContext('2d');
+
+// 背景渐变
+const bg = ctx.createRadialGradient(256,200,50,256,400,500);
+bg.addColorStop(0,'#FFF8E1');
+bg.addColorStop(0.5,'#FFE0B2');
+bg.addColorStop(1,'#FFCC80');
+ctx.fillStyle = bg;
+ctx.fillRect(0,0,512,512);
+
+// 装饰圆点
+for(let i=0;i<20;i++){
+  ctx.fillStyle = ['#FF6B8A','#FFB300','#66BB6A','#42A5F5','#AB47BC'][i%5];
+  ctx.globalAlpha = 0.15;
+  ctx.beginPath();
+  ctx.arc(50+Math.random()*412, 50+Math.random()*412, 8+Math.random()*20, 0, Math.PI*2);
+  ctx.fill();
+}
+ctx.globalAlpha = 1;
+
+// 拼豆底板网格
+const gx=136, gy=180, cs=30, gs=8;
+ctx.fillStyle = '#E8D5C4';
+ctx.fillRect(gx-6, gy-6, gs*cs+12, gs*cs+12);
+ctx.fillStyle = '#FFFFFF';
+ctx.fillRect(gx, gy, gs*cs, gs*cs);
+
+// 拼豆颜色
+const pattern = [
+  [0,0,0,0,0,0,0,0],
+  [0,0,0,2,2,0,0,0],
+  [0,0,2,2,2,2,0,0],
+  [0,2,2,2,2,2,2,0],
+  [0,2,2,2,2,2,2,0],
+  [0,0,2,2,2,2,0,0],
+  [0,0,0,2,2,0,0,0],
+  [0,0,0,0,0,0,0,0]
+];
+const colors = ['','','#E74C3C','#FF6B8A','#FFB300','#66BB6A','#42A5F5','#AB47BC'];
+pattern.forEach((row,r)=>{
+  row.forEach((c,col)=>{
+    if(c){
+      const x = gx + col*cs + cs/2, y = gy + r*cs + cs/2;
+      // 阴影
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath(); ctx.arc(x+1.5,y+1.5,cs/2-1.5,0,Math.PI*2); ctx.fill();
+      // 主体
+      ctx.fillStyle = colors[c];
+      ctx.beginPath(); ctx.arc(x,y,cs/2-1.5,0,Math.PI*2); ctx.fill();
+      // 高光
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(x-4,y-4,cs/5,0,Math.PI*2); ctx.fill();
+    }
+  });
+});
+
+// 标题
+ctx.fillStyle = '#5D4037';
+ctx.font = 'bold 48px Arial';
+ctx.textAlign = 'center';
+ctx.fillText('拼豆物语', 256, 120);
+
+// 副标题
+ctx.fillStyle = '#BCAAA4';
+ctx.font = '20px Arial';
+ctx.fillText('Pindou Story', 256, 460);
+
+function download(){
+  const a = document.createElement('a');
+  a.download = 'icon_512.png';
+  a.href = c.toDataURL('image/png');
+  a.click();
+}
+</script>
+</body></html>

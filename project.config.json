@@ -1,0 +1,12 @@
+{
+  "miniprogramRoot": "./",
+  "projectname": "拼豆物语",
+  "description": "温馨治愈的拼豆模拟经营小游戏",
+  "appid": "tt3ea0481da0c4d68d02",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": false,
+    "minified": false
+  }
+}
